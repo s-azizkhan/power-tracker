@@ -140,16 +140,56 @@ fn smi_read() -> Option<(f64, f64)> {
 
 pub struct Meter {
     nvml: Option<Nvml>,
+    has_smi: bool,
 }
 
 impl Meter {
     pub fn new() -> Self {
-        Meter { nvml: Nvml::load() }
+        let nvml = Nvml::load();
+        let has_smi = nvml.is_none() && smi_read().is_some();
+        Meter { nvml, has_smi }
     }
 
     pub fn read(&mut self) -> Reading {
-        let (gpu, util) = self.nvml.as_ref().and_then(|n| n.read()).or_else(smi_read).unwrap_or((15.0, 0.0));
-        Reading { cpu_w: None, gpu_w: Some(gpu), total_w: None, gpu_util: Some(util) }
+        let g = self.nvml.as_ref().and_then(|n| n.read()).or_else(|| if self.has_smi { smi_read() } else { None });
+        Reading { cpu_w: None, gpu_w: g.map(|x| x.0), total_w: None, gpu_util: g.map(|x| x.1) }
+    }
+}
+
+const HW_SCRIPT: &str = r#"
+$c = Get-CimInstance Win32_Processor | Select-Object -First 1
+$g = @(Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name })
+$b = @(Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue).Count -gt 0
+$p = @(Get-CimInstance -Namespace root\wmi WmiMonitorBasicDisplayParams -ErrorAction SilentlyContinue)
+$t = @(Get-CimInstance -Namespace root\wmi WmiMonitorConnectionParams -ErrorAction SilentlyContinue)
+$m = @($p | Where-Object Active | ForEach-Object { $i = $_.InstanceName; $tech = ($t | Where-Object InstanceName -eq $i | Select-Object -First 1).VideoOutputTechnology; [pscustomobject]@{ w = $_.MaxHorizontalImageSize; h = $_.MaxVerticalImageSize; tech = $tech } })
+[pscustomobject]@{ cpu = $c.Name.Trim(); cores = $c.NumberOfCores; gpus = $g; battery = $b; monitors = $m } | ConvertTo-Json -Compress -Depth 4
+"#;
+
+pub fn detect_hardware() -> super::Hardware {
+    let out = command("powershell").args(["-NoProfile", "-NonInteractive", "-Command", HW_SCRIPT]).output();
+    let v: serde_json::Value = out.ok().and_then(|o| serde_json::from_slice(&o.stdout).ok()).unwrap_or_default();
+    let monitors = v["monitors"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|m| {
+                    let (w, h) = (m["w"].as_f64()?, m["h"].as_f64()?);
+                    let tech = m["tech"].as_u64().unwrap_or(0);
+                    (w > 0.0 && h > 0.0).then(|| super::Monitor {
+                        diag_in: (w * w + h * h).sqrt() / 2.54,
+                        internal: matches!(tech, 0x8000_0000 | 6 | 11 | 13),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    super::Hardware {
+        cpu: v["cpu"].as_str().unwrap_or("").to_string(),
+        cores: v["cores"].as_u64().unwrap_or(0) as u32,
+        gpus: v["gpus"].as_array().map(|a| a.iter().filter_map(|g| g.as_str().map(String::from)).collect()).unwrap_or_default(),
+        laptop: v["battery"].as_bool().unwrap_or(false),
+        monitors,
     }
 }
 

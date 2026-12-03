@@ -4,6 +4,7 @@ mod platform;
 mod sampler;
 mod server;
 mod store;
+mod detect;
 mod ui;
 
 use std::net::{TcpListener, TcpStream};
@@ -87,8 +88,13 @@ fn background() {
         Err(_) => return,
     };
     let settings = Arc::new(RwLock::new(store::load_settings(&con)));
+    let fresh = store::settings_empty(&con);
     drop(con);
     let live: sampler::Live = Arc::new(Mutex::new(Default::default()));
+    if fresh {
+        let (live, settings) = (live.clone(), settings.clone());
+        std::thread::spawn(move || detect::first_run(live, settings));
+    }
     {
         let (live, settings) = (live.clone(), settings.clone());
         std::thread::spawn(move || sampler::run(live, settings));

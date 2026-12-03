@@ -113,6 +113,10 @@ fn handle(mut s: TcpStream, port: u16, live: Live, settings: Arc<RwLock<Settings
             let st = settings.read().unwrap().clone();
             json_ok(&mut s, store::open().and_then(|c| store::monthly(&c, &st)))
         }
+        ("GET", "/api/detect") => {
+            let v = crate::detect::suggest(crate::detect::gpu_idle_from(&live));
+            json_ok(&mut s, Ok(v))
+        }
         ("GET", "/api/settings") => {
             let mut v = settings.read().unwrap().to_json();
             v["autostart"] = json!(crate::platform::autostart_on());

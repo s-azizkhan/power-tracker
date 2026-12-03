@@ -24,6 +24,21 @@ pub struct Reading {
     pub gpu_util: Option<f64>,
 }
 
+#[derive(Default, Debug)]
+pub struct Hardware {
+    pub cpu: String,
+    pub cores: u32,
+    pub gpus: Vec<String>,
+    pub laptop: bool,
+    pub monitors: Vec<Monitor>,
+}
+
+#[derive(Debug)]
+pub struct Monitor {
+    pub diag_in: f64,
+    pub internal: bool,
+}
+
 /// CPU time used per pid since the last sample.
 pub struct ProcSample {
     pub per_pid: HashMap<usize, u64>,

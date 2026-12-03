@@ -425,6 +425,26 @@ impl GpuProcs {
     }
 }
 
+fn sysctl(name: &str) -> String {
+    command("sysctl").args(["-n", name]).output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
+}
+
+pub fn detect_hardware() -> super::Hardware {
+    let cpu = sysctl("machdep.cpu.brand_string");
+    let laptop = command("pmset")
+        .args(["-g", "batt"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).contains("InternalBattery"))
+        .unwrap_or(false);
+    super::Hardware {
+        gpus: vec![format!("{cpu} GPU")],
+        cores: sysctl("hw.physicalcpu").parse().unwrap_or(0),
+        cpu,
+        laptop,
+        monitors: Vec::new(),
+    }
+}
+
 pub fn focus_existing_window(_title: &str) -> bool {
     false
 }

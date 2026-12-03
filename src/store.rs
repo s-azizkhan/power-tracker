@@ -75,6 +75,10 @@ pub fn open() -> rusqlite::Result<Connection> {
     Ok(con)
 }
 
+pub fn settings_empty(con: &Connection) -> bool {
+    con.query_row("SELECT COUNT(*) FROM settings", [], |r| r.get::<_, i64>(0)).map(|n| n == 0).unwrap_or(false)
+}
+
 pub fn load_settings(con: &Connection) -> Settings {
     let mut m = BTreeMap::new();
     for (k, def, _, _) in FIELDS {

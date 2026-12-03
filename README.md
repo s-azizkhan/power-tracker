@@ -73,7 +73,9 @@ power-tracker bundle DIR  # macOS: build "Power Tracker.app" into DIR
 | Monitor | Estimate, standby after display timeout | Built-in display is included in the measurement; external monitor is an optional estimate |
 | Per app | CPU power split by each app's CPU time; GPU power split by Windows per-app GPU usage | CPU power split by each app's CPU time |
 
-No admin rights are needed on either platform. All estimates can be tuned in **Settings**. A plug-in watt meter is the best way to calibrate them.
+No admin rights are needed on either platform.
+
+**Auto-detect:** on first start, the app reads your CPU model (and looks up its rated power), whether it's a desktop or laptop, your screen sizes, and your GPU's measured idle watts, then sets the estimates from them. Run it again any time from **Settings → Auto-detect my hardware**. You can still edit every value by hand; a plug-in watt meter is the best way to calibrate them.
 
 ## Privacy
 
