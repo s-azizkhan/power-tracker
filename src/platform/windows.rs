@@ -12,6 +12,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, SW_RESTORE, SetFo
 
 pub const PLATFORM: &str = "windows";
 pub const DEFAULT_MONITOR_W: f64 = 35.0;
+pub const DEFAULT_CPU_IDLE_W: f64 = 30.0;
+pub const DEFAULT_CPU_MAX_W: f64 = 140.0;
+pub const DEFAULT_SYS_W: f64 = 25.0;
 const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 
 fn wide(s: &str) -> Vec<u16> {

@@ -6,10 +6,10 @@ use std::path::PathBuf;
 pub const FIELDS: &[(&str, f64, f64, f64)] = &[
     ("rate", 6.0, 0.0, 1000.0),
     ("fixed_monthly", 0.0, 0.0, 1_000_000.0),
-    ("cpu_idle_w", 30.0, 0.0, 1000.0),
-    ("cpu_max_w", 140.0, 1.0, 1000.0),
+    ("cpu_idle_w", crate::platform::DEFAULT_CPU_IDLE_W, 0.0, 1000.0),
+    ("cpu_max_w", crate::platform::DEFAULT_CPU_MAX_W, 1.0, 1000.0),
     ("gpu_idle_w", 8.0, 0.0, 500.0),
-    ("sys_w", 25.0, 0.0, 1000.0),
+    ("sys_w", crate::platform::DEFAULT_SYS_W, 0.0, 1000.0),
     ("psu_eff", 0.88, 0.5, 1.0),
     ("mon_on_w", crate::platform::DEFAULT_MONITOR_W, 0.0, 1000.0),
     ("mon_standby_w", 0.5, 0.0, 100.0),

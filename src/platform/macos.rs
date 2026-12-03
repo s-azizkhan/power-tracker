@@ -6,6 +6,9 @@ use std::time::{Duration, Instant};
 
 pub const PLATFORM: &str = "macos";
 pub const DEFAULT_MONITOR_W: f64 = 0.0;
+pub const DEFAULT_CPU_IDLE_W: f64 = 2.0;
+pub const DEFAULT_CPU_MAX_W: f64 = 30.0;
+pub const DEFAULT_SYS_W: f64 = 8.0;
 const AGENT_LABEL: &str = "com.powertracker.agent";
 const APP_NAME: &str = "Power Tracker.app";
 
