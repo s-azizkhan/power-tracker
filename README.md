@@ -2,26 +2,39 @@
 
 # Power Tracker
 
-A tiny Windows app that tracks how much electricity your PC uses, which apps use it, and what it costs you.
+A tiny app for Windows and macOS that tracks how much electricity your computer uses, which apps use it, and what it costs you.
 
-- **Live watts** for PC + monitor, split into CPU, GPU, rest of system and monitor
+- **Live watts**, split into CPU, GPU, rest of system and monitor
 - **Per-app energy**: see which apps cost you the most, live and over time
 - **Bill estimate**: today, this month, expected full-month bill, monthly history
 - **Any currency** and your own price per unit (kWh)
-- **Tray icon** with live watts and cost per hour on hover
-- **Start with Windows** on/off switch in Settings (and the tray menu)
+- **Tray / menu-bar icon** with live watts and cost per hour
+- **Start at login** on/off switch in Settings (and the tray menu)
 - **History survives restarts** (local SQLite, daily backup)
 - Light and dark mode, CSV export
 
 ## How light is it
 
-- 3 MB single exe, written in Rust
+- 3 MB single binary, written in Rust
 - About 40 MB RAM and ~0.01% CPU while tracking in the background
-- The dashboard window uses the WebView2 engine built into Windows and frees its memory when you close it
+- The dashboard window uses the system web view (WebView2 on Windows, WebKit on macOS) and frees its memory when you close it
+
+## Download
+
+Every push builds both apps on GitHub Actions. Open the latest run under **Actions → build** and download:
+
+- `power-tracker-Windows` → `power-tracker.exe`
+- `power-tracker-macOS` → `PowerTracker-macos-arm64.zip` (Apple Silicon)
+
+The macOS app isn't notarized. After unzipping, clear the download flag once:
+
+```sh
+xattr -dr com.apple.quarantine "Power Tracker.app"
+```
 
 ## Install
 
-Requires Windows 10/11 (x64) and the Rust toolchain.
+### Windows 10/11 (x64)
 
 ```powershell
 cargo build --release
@@ -30,28 +43,37 @@ cargo build --release
 
 `install` copies the app to `%LOCALAPPDATA%\PowerTracker`, starts it at login, and adds Start menu and Desktop shortcuts.
 
-Other commands:
+If the build fails with linker error `LNK1104`, your folder path is too long. Build with a shorter target dir: `$env:CARGO_TARGET_DIR="C:\pt-build"`.
 
-```powershell
-power-tracker.exe report      # print today / month / projected bill
-power-tracker.exe uninstall   # stop, remove auto-start and shortcuts (keeps history)
+### macOS 11+ (Apple Silicon)
+
+```sh
+cargo build --release
+./target/release/power-tracker install
 ```
 
-If the build fails with linker error `LNK1104`, your folder path is too long. Build with a shorter target dir: `$env:CARGO_TARGET_DIR="C:\pt-build"`.
+`install` creates `~/Applications/Power Tracker.app`, adds a login item (LaunchAgent), and starts it. Live watts show in the menu bar.
+
+### Other commands
+
+```sh
+power-tracker report      # print today / month / projected bill
+power-tracker uninstall   # stop and remove auto-start (keeps history)
+power-tracker bundle DIR  # macOS: build "Power Tracker.app" into DIR
+```
 
 ## How it measures
 
-| Part | Source |
-|---|---|
-| GPU | Measured from the NVIDIA driver (NVML) |
-| CPU | Estimated from CPU load between idle and full-load watts |
-| Rest of system | Fixed estimate (motherboard, RAM, SSD, fans) |
-| Monitor | Fixed watts while on, standby after display timeout |
-| Power supply loss | Divided by PSU efficiency |
-| Per app | CPU watts above idle split by each app's CPU time; GPU watts above idle split by Windows per-app GPU usage |
+| Part | Windows | macOS (Apple Silicon) |
+|---|---|---|
+| CPU | Estimated from CPU load | Measured (IOReport energy counters) |
+| GPU | Measured (NVIDIA NVML) | Measured (IOReport) |
+| Rest of system | Fixed estimate | Measured: whole-Mac power (SMC) minus CPU and GPU |
+| Monitor | Estimate, standby after display timeout | Built-in display is included in the measurement; external monitor is an optional estimate |
+| Per app | CPU power split by each app's CPU time; GPU power split by Windows per-app GPU usage | CPU power split by each app's CPU time |
 
-All estimates can be tuned in **Settings** to match your hardware. A plug-in watt meter is the best way to calibrate them.
+No admin rights are needed on either platform. All estimates can be tuned in **Settings**. A plug-in watt meter is the best way to calibrate them.
 
 ## Privacy
 
-Everything stays on your PC. The dashboard is served only on `127.0.0.1` and rejects requests from other sites.
+Everything stays on your computer. The dashboard is served only on `127.0.0.1` and rejects requests from other sites.
