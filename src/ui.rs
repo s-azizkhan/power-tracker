@@ -111,6 +111,7 @@ pub fn run_tray(live: Live, settings: Arc<RwLock<Settings>>) {
                     if let Some(v) = store::open().ok().and_then(|c| store::summary(&c, &st).ok()) {
                         today = v["today"]["cost"].as_f64();
                     }
+                    auto.set_checked(autostart_on());
                     today_at = Instant::now();
                 }
                 let now = live.lock().unwrap().history.back().map(|s| s.total());

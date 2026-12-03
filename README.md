@@ -9,6 +9,7 @@ A tiny Windows app that tracks how much electricity your PC uses, which apps use
 - **Bill estimate**: today, this month, expected full-month bill, monthly history
 - **Any currency** and your own price per unit (kWh)
 - **Tray icon** with live watts and cost per hour on hover
+- **Start with Windows** on/off switch in Settings (and the tray menu)
 - **History survives restarts** (local SQLite, daily backup)
 - Light and dark mode, CSV export
 

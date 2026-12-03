@@ -111,8 +111,9 @@ fn handle(mut s: TcpStream, port: u16, live: Live, settings: Arc<RwLock<Settings
             json_ok(&mut s, store::open().and_then(|c| store::monthly(&c, &st)))
         }
         ("GET", "/api/settings") => {
-            let st = settings.read().unwrap().clone();
-            json_ok(&mut s, Ok(st.to_json()))
+            let mut v = settings.read().unwrap().to_json();
+            v["autostart"] = json!(crate::ui::autostart_on());
+            json_ok(&mut s, Ok(v))
         }
         ("POST", "/api/settings") => {
             if !ctype.starts_with("application/json") || len > 16 * 1024 {
@@ -120,10 +121,23 @@ fn handle(mut s: TcpStream, port: u16, live: Live, settings: Arc<RwLock<Settings
             }
             let mut body = vec![0u8; len];
             reader.read_exact(&mut body)?;
-            let parsed: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
-            let result = store::open().map_err(|e| e.to_string()).and_then(|c| {
-                let mut st = settings.write().unwrap();
-                store::save_settings(&c, &parsed, &mut st).map(|_| st.to_json())
+            let mut parsed: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+            let autostart = parsed.as_object_mut().and_then(|o| o.remove("autostart"));
+            let result = match autostart {
+                Some(Value::Bool(_)) | None => store::open().map_err(|e| e.to_string()).and_then(|c| {
+                    let mut st = settings.write().unwrap();
+                    store::save_settings(&c, &parsed, &mut st).map(|_| st.to_json())
+                }),
+                Some(_) => Err("autostart must be true or false".to_string()),
+            };
+            let result = result.map(|mut v| {
+                if let Some(Value::Bool(on)) = autostart {
+                    if on != crate::ui::autostart_on() {
+                        crate::ui::set_autostart(on);
+                    }
+                }
+                v["autostart"] = json!(crate::ui::autostart_on());
+                v
             });
             match result {
                 Ok(v) => respond(&mut s, "200 OK", "application/json", v.to_string().as_bytes(), ""),

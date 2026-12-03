@@ -96,6 +96,11 @@ dialog { border: 1px solid var(--border); border-radius: 14px; background: var(-
 dialog::backdrop { background: rgba(0,0,0,.35); }
 dialog h2 { margin: 0 0 4px; font-size: 17px; }
 .form { display: grid; grid-template-columns: 1fr 120px; gap: 10px 16px; align-items: center; margin: 16px 0; }
+.form input.toggle { appearance: none; width: 40px; height: 22px; padding: 0; border-radius: 11px; background: var(--axis); border: 0; position: relative; cursor: pointer; transition: background .15s; vertical-align: middle; }
+.form input.toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.form input.toggle:checked { background: var(--s1); }
+.form input.toggle:checked::after { transform: translateX(18px); }
+.form input.toggle:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
 .form select { font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; width: 100%; }
 .form:has(select) { grid-template-columns: 1fr 200px; }
 .form input { font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; width: 100%; text-align: right; }
@@ -227,6 +232,7 @@ const SERIES = [
   { k: "mon", name: "Monitor", v: "--s4", ink: "#0b0b0b" },
 ];
 const SETTINGS = [
+  ["App", null], ["autostart", "Start with Windows (keeps tracking after restart)"],
   ["Bill", null], ["currency", "Currency"], ["rate", "Price per unit (per kWh)"], ["fixed_monthly", "Fixed monthly charge"],
   ["Monitor", null], ["mon_on_w", "Monitor watts when on"], ["mon_standby_w", "Monitor watts in standby"],
   ["PC model", null], ["cpu_idle_w", "CPU watts at idle"], ["cpu_max_w", "CPU watts at full load"], ["gpu_idle_w", "GPU watts at idle (not charged to apps)"],
@@ -655,6 +661,12 @@ $("#open-settings").addEventListener("click", async () => {
   box.replaceChildren();
   for (const [k, label] of SETTINGS) {
     if (!label) { box.append(el("div", { class: "sec" }, k)); continue; }
+    if (k === "autostart") {
+      const cb = el("input", { id: "f-autostart", type: "checkbox", class: "toggle" });
+      cb.checked = !!cur.autostart;
+      box.append(el("label", { for: "f-autostart" }, label), el("div", { style: "text-align:right" }, cb));
+      continue;
+    }
     if (k === "currency") {
       const list = CURRENCIES.some((c) => c[0] === cur.currency) ? CURRENCIES : [[cur.currency, cur.currency], ...CURRENCIES];
       const sel = el("select", { id: "f-currency", name: "currency" }, ...list.map(([code, name]) => el("option", { value: code }, code + " · " + name)));
@@ -671,8 +683,9 @@ $("#settings-cancel").addEventListener("click", () => dlg.close());
 $("#settings-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const body = {};
-  for (const inp of $("#settings-fields").querySelectorAll("input")) body[inp.name] = Number(inp.value);
+  for (const inp of $("#settings-fields").querySelectorAll("input[type=number]")) body[inp.name] = Number(inp.value);
   body.currency = $("#f-currency").value;
+  body.autostart = $("#f-autostart").checked;
   const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok) { $("#settings-err").textContent = j.error || "Could not save"; return; }
