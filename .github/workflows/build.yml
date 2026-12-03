@@ -28,7 +28,8 @@ jobs:
           PID=$!
           for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:47878/api/live && break; sleep 1; done
           sleep 8
-          echo "--- live"; curl -s http://127.0.0.1:47878/api/live | head -c 700; echo
+          echo "--- now"; curl -s http://127.0.0.1:47878/api/live | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['platform'], d['now'])"
+          echo "--- top apps"; curl -s http://127.0.0.1:47878/api/live | python3 -c "import json,sys; [print(a['app'], round(a['cpu'],2)) for a in json.load(sys.stdin)['apps'][:5]]"
           echo "--- apps"; curl -s "http://127.0.0.1:47878/api/apps?days=1" | head -c 500; echo
           kill $PID || true
 
