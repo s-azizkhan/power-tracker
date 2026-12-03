@@ -91,7 +91,10 @@ fn handle(mut s: TcpStream, port: u16, live: Live, settings: Arc<RwLock<Settings
                 let st = settings.read().unwrap();
                 (st.get("rate"), st.currency.clone())
             };
-            json_ok(&mut s, Ok(json!({"now": now, "history": history, "apps": apps, "rate": rate, "currency": currency})))
+            json_ok(
+                &mut s,
+                Ok(json!({"now": now, "history": history, "apps": apps, "rate": rate, "currency": currency, "platform": crate::platform::PLATFORM})),
+            )
         }
         ("GET", "/api/apps") => {
             let days = query_param(query, "days").and_then(|d| d.parse().ok()).unwrap_or(30);
@@ -112,7 +115,7 @@ fn handle(mut s: TcpStream, port: u16, live: Live, settings: Arc<RwLock<Settings
         }
         ("GET", "/api/settings") => {
             let mut v = settings.read().unwrap().to_json();
-            v["autostart"] = json!(crate::ui::autostart_on());
+            v["autostart"] = json!(crate::platform::autostart_on());
             json_ok(&mut s, Ok(v))
         }
         ("POST", "/api/settings") => {
@@ -132,11 +135,11 @@ fn handle(mut s: TcpStream, port: u16, live: Live, settings: Arc<RwLock<Settings
             };
             let result = result.map(|mut v| {
                 if let Some(Value::Bool(on)) = autostart {
-                    if on != crate::ui::autostart_on() {
-                        crate::ui::set_autostart(on);
+                    if on != crate::platform::autostart_on() {
+                        crate::platform::set_autostart(on);
                     }
                 }
-                v["autostart"] = json!(crate::ui::autostart_on());
+                v["autostart"] = json!(crate::platform::autostart_on());
                 v
             });
             match result {

@@ -49,8 +49,11 @@ impl ProcTracker {
         ProcTracker { prev: HashMap::new(), names: HashMap::new(), display: HashMap::new(), buf: vec![0; 1 << 17] }
     }
 
-    /// CPU time used since last call, per pid, in 100ns units.
-    pub fn sample(&mut self) -> HashMap<usize, u64> {
+    pub fn sample(&mut self) -> super::ProcSample {
+        super::ProcSample { per_pid: self.sample_pids(), busy: None, unit_secs: 1e-7 }
+    }
+
+    fn sample_pids(&mut self) -> HashMap<usize, u64> {
         let mut out = HashMap::new();
         loop {
             let mut ret = 0u32;

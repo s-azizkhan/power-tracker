@@ -135,7 +135,7 @@ footer { color: var(--muted); font-size: 12px; margin-top: 18px; }
 
   <section class="card hero" aria-label="Live power">
     <div>
-      <div class="label">Drawing now (PC + monitor)</div>
+      <div class="label" id="hero-label">Drawing now (PC + monitor)</div>
       <div class="hero-num"><span id="hero-w">–</span><span class="unit">W</span></div>
       <div class="hero-sub" id="hero-sub">Waiting for the first reading</div>
     </div>
@@ -203,7 +203,7 @@ footer { color: var(--muted); font-size: 12px; margin-top: 18px; }
     <div id="monthly" class="table-wrap" style="max-height:none;margin-top:0"></div>
   </section>
 
-  <footer>GPU watts are measured from the card. CPU, rest of system and monitor are estimates you can tune in Settings. History is stored on this PC and survives restarts.</footer>
+  <footer id="footer">GPU watts are measured from the card. CPU, rest of system and monitor are estimates you can tune in Settings. History is stored on this PC and survives restarts.</footer>
 </div>
 
 <div id="tip" class="tip" role="tooltip" hidden></div>
@@ -246,7 +246,7 @@ const CURRENCIES = [
   ["NZD", "New Zealand dollar"], ["CAD", "Canadian dollar"], ["MXN", "Mexican peso"], ["BRL", "Brazilian real"], ["ZAR", "South African rand"],
   ["NGN", "Nigerian naira"], ["EGP", "Egyptian pound"], ["TRY", "Turkish lira"], ["RUB", "Russian ruble"], ["CHF", "Swiss franc"],
 ];
-const state = { currency: "INR", rate: 6, days: 30, live: null, hourly: null, daily: null, summary: null };
+const state = { platform: "windows", currency: "INR", rate: 6, days: 30, live: null, hourly: null, daily: null, summary: null };
 
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const locale = () => (state.currency === "INR" ? "en-IN" : undefined);
@@ -464,7 +464,9 @@ function renderHero() {
   }
   seg.setAttribute("aria-label", SERIES.map((s) => s.name + " " + watts(n[s.k])).join(", "));
   $("#seg-legend").replaceChildren(...SERIES.map((s) => el("li", {}, el("i", { style: "background:var(" + s.v + ")" }), s.name + " ", el("b", {}, watts(n[s.k])))));
-  $("#hero-meta").textContent = `CPU load ${Math.round(n.load)}% · GPU ${num(n.gpu_raw, 1)} W measured (${Math.round(n.gpu_util)}% busy) · Monitor ${n.mon_on ? "on" : "in standby"} · wall watts include power supply loss`;
+  $("#hero-meta").textContent = state.platform === "macos"
+    ? `CPU load ${Math.round(n.load)}% · CPU ${num(n.cpu, 1)} W and GPU ${num(n.gpu, 1)} W measured by macOS` + (n.mon > 0 ? ` · External monitor ${n.mon_on ? "on" : "asleep"}` : "")
+    : `CPU load ${Math.round(n.load)}% · GPU ${num(n.gpu_raw, 1)} W measured` + (n.gpu_util >= 0 ? ` (${Math.round(n.gpu_util)}% busy)` : "") + ` · Monitor ${n.mon_on ? "on" : "in standby"} · wall watts include power supply loss`;
 }
 
 function renderSummary() {
@@ -612,8 +614,28 @@ function renderAppsHist() {
   });
 }
 
+function applyPlatform(p) {
+  state.platform = p;
+  if (p !== "macos") return;
+  SERIES[2].name = "Rest of Mac";
+  SERIES[3].name = "External monitor";
+  for (const row of SETTINGS) {
+    if (row[0] === "autostart") row[1] = "Start at login (keeps tracking after restart)";
+    if (row[0] === "Monitor") row[0] = "External monitor (not measured by the Mac)";
+    if (row[0] === "mon_on_w") row[1] = "External monitor watts when on";
+    if (row[0] === "mon_standby_w") row[1] = "External monitor watts asleep";
+    if (row[0] === "PC model") row[0] = "Estimates (used only if the Mac can't report power)";
+  }
+  $("#hero-label").textContent = "Drawing now (whole Mac)";
+  $("#footer").textContent = "CPU, GPU and whole-Mac power are measured by macOS. External monitor watts are an estimate you can set in Settings. History is stored on this Mac and survives restarts.";
+  document.querySelectorAll(".series-legend").forEach(legend);
+}
+
 async function pollLive() {
-  try { state.live = await get("/api/live"); state.rate = state.live.rate; state.currency = state.live.currency || "INR"; } catch { state.live = state.live ? { ...state.live, history: state.live.history } : null; }
+  try {
+    state.live = await get("/api/live"); state.rate = state.live.rate; state.currency = state.live.currency || "INR";
+    if (state.live.platform && state.live.platform !== state.platform) applyPlatform(state.live.platform);
+  } catch { state.live = state.live ? { ...state.live, history: state.live.history } : null; }
   renderHero(); renderLive(); renderAppsNow();
 }
 async function pollHistory() {

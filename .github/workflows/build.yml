@@ -1,0 +1,51 @@
+name: build
+
+on:
+  push:
+    branches: [main, macos-support]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-14]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Smoke test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          ./target/release/power-tracker --background &
+          PID=$!
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:47878/api/live && break; sleep 1; done
+          sleep 8
+          echo "--- live"; curl -s http://127.0.0.1:47878/api/live | head -c 700; echo
+          echo "--- apps"; curl -s "http://127.0.0.1:47878/api/apps?days=1" | head -c 500; echo
+          kill $PID || true
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          ./target/release/power-tracker bundle dist
+          cd dist && ditto -c -k --keepParent "Power Tracker.app" PowerTracker-macos-arm64.zip && rm -rf "Power Tracker.app"
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/power-tracker.exe dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: power-tracker-${{ runner.os }}
+          path: dist/*
