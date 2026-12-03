@@ -28,13 +28,12 @@ Get the latest build from [Releases](https://github.com/s-azizkhan/power-tracker
 
 Pushing a `v*` tag builds both and publishes a new release.
 
-The macOS app isn't notarized. After unzipping, clear the download flag once:
+**Just open it.** On first run the app installs itself (Windows: `%LOCALAPPDATA%\PowerTracker` with Start menu and Desktop shortcuts; macOS: `~/Applications`), turns on start-at-login, and opens. Opening a newer download upgrades in place and keeps your history.
 
-```sh
-xattr -dr com.apple.quarantine "Power Tracker.app"
-```
+- Windows may show a SmartScreen warning because the app isn't signed: **More info → Run anyway**.
+- The macOS app isn't notarized. After unzipping, clear the download flag once: `xattr -dr com.apple.quarantine "Power Tracker.app"`
 
-## Install
+## Build from source
 
 ### Windows 10/11 (x64)
 

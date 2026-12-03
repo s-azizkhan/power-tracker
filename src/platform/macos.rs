@@ -530,6 +530,10 @@ pub fn bundle(out_dir: &Path) {
     }
 }
 
+pub fn installed_exe() -> PathBuf {
+    home().join("Applications").join(APP_NAME).join("Contents/MacOS/power-tracker")
+}
+
 pub fn install() {
     let apps = home().join("Applications");
     kill_others();

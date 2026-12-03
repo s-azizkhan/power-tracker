@@ -44,7 +44,30 @@ fn running() -> bool {
     TcpStream::connect_timeout(&ADDR.parse().unwrap(), Duration::from_millis(300)).is_ok()
 }
 
+fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
+    match (std::fs::metadata(a), std::fs::metadata(b)) {
+        (Ok(x), Ok(y)) if x.len() == y.len() => std::fs::read(a).ok() == std::fs::read(b).ok(),
+        _ => false,
+    }
+}
+
+/// Run from outside the install location (e.g. Downloads): install or upgrade, then hand over to the installed copy.
+fn install_from_download() -> bool {
+    let (Ok(me), target) = (std::env::current_exe(), platform::installed_exe()) else { return false };
+    if me.canonicalize().ok() == target.canonicalize().ok() {
+        return false;
+    }
+    if !same_file(&me, &target) || !platform::autostart_on() {
+        platform::install();
+    }
+    let _ = std::process::Command::new(&target).spawn();
+    true
+}
+
 fn launch() {
+    if install_from_download() {
+        return;
+    }
     if !running() {
         if let Ok(me) = std::env::current_exe() {
             let _ = std::process::Command::new(me).arg("--background").spawn();

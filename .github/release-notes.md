@@ -9,20 +9,18 @@ Track how much electricity your computer uses, which apps use it, and what it co
 
 ## Install
 
-**Windows:** run this once from the download folder. It copies the app to `%LOCALAPPDATA%\PowerTracker`, starts it at login, and adds Start menu and Desktop shortcuts.
+**Windows:** double-click `PowerTracker-windows-x64.exe`. It installs itself to `%LOCALAPPDATA%\PowerTracker`, starts at login, adds Start menu and Desktop shortcuts, and opens. You can delete the download afterwards. Windows may show a SmartScreen warning because the app isn't signed: click **More info → Run anyway**.
 
-```powershell
-.\PowerTracker-windows-x64.exe install
-```
-
-**macOS:** unzip, then run these once. The app isn't notarized, so the first line clears the download flag.
+**macOS:** unzip, then clear the download flag once (the app isn't notarized) and open it:
 
 ```sh
 xattr -dr com.apple.quarantine "Power Tracker.app"
-"Power Tracker.app/Contents/MacOS/power-tracker" install
+open "Power Tracker.app"
 ```
 
-This installs to `~/Applications`, adds a login item, and shows live watts in the menu bar.
+It installs itself to `~/Applications`, adds a login item, and shows live watts in the menu bar.
+
+To upgrade, run a newer download the same way. Your history and settings are kept.
 
 ## What it does
 

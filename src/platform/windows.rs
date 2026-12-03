@@ -207,10 +207,14 @@ fn start_menu(name: &str) -> Option<PathBuf> {
 
 const DESKTOP_LNK: &str = "(Join-Path ([Environment]::GetFolderPath('Desktop')) 'Power Tracker.lnk')";
 
+pub fn installed_exe() -> PathBuf {
+    data_dir().join("power-tracker.exe")
+}
+
 pub fn install() {
     let dir = data_dir();
     let _ = std::fs::create_dir_all(&dir);
-    let target = dir.join("power-tracker.exe");
+    let target = installed_exe();
     let me = std::env::current_exe().expect("exe path");
     kill_others();
     if me != target {
