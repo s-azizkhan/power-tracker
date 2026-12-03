@@ -21,10 +21,12 @@ A tiny app for Windows and macOS that tracks how much electricity your computer 
 
 ## Download
 
-Every push builds both apps on GitHub Actions. Open the latest run under **Actions → build** and download:
+Get the latest build from [Releases](https://github.com/s-azizkhan/power-tracker/releases/latest):
 
-- `power-tracker-Windows` → `power-tracker.exe`
-- `power-tracker-macOS` → `PowerTracker-macos-arm64.zip` (Apple Silicon)
+- `PowerTracker-windows-x64.exe` (Windows 10/11)
+- `PowerTracker-macos-arm64.zip` (macOS on Apple Silicon)
+
+Pushing a `v*` tag builds both and publishes a new release.
 
 The macOS app isn't notarized. After unzipping, clear the download flag once:
 
