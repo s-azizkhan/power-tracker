@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power tracker</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --surface-2: #f3f2ee;
+  --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --good: #0ca30c; --critical: #d03b3b; --good-text: #006300;
+  --wash: rgba(42,120,214,0.10);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --surface-2: #232322;
+    --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+    --good-text: #0ca30c; --wash: rgba(57,135,229,0.12);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --surface-2: #232322;
+  --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+  --good-text: #0ca30c; --wash: rgba(57,135,229,0.12);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 20px 24px 40px; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+header h1 { font-size: 18px; font-weight: 600; margin: 0; }
+.spacer { flex: 1; }
+.status { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 13px; }
+.status i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.status.live i { background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 20%, transparent); }
+.status.down i { background: var(--critical); }
+button, .btn { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+button:hover, .btn:hover { background: var(--surface-2); }
+button:focus-visible, .btn:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+button.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+.card-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+.card-h h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.muted { color: var(--muted); font-size: 12.5px; }
+.label { color: var(--ink-2); font-size: 13px; }
+.hero { display: grid; grid-template-columns: minmax(260px, 1fr) 2fr; gap: 32px; align-items: center; margin-bottom: 16px; }
+.hero-num { font-size: 72px; font-weight: 600; line-height: 1.05; letter-spacing: -0.02em; margin: 4px 0 6px; }
+.hero-num .unit { font-size: 28px; font-weight: 500; color: var(--ink-2); margin-left: 6px; letter-spacing: 0; }
+.hero-sub { color: var(--ink-2); font-size: 15px; }
+.seg { display: flex; gap: 2px; height: 28px; margin: 10px 0 12px; }
+.seg div { border-radius: 4px; min-width: 0; display: flex; align-items: center; padding-left: 8px; color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; transition: flex-grow .6s ease; cursor: default; }
+.seg div.dark-ink { color: #0b0b0b; }
+.seg div:hover { filter: brightness(1.08); }
+.legend { list-style: none; padding: 0; margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--ink-2); font-size: 13px; }
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.legend b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.meta { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
+.tile .value { font-size: 30px; font-weight: 600; margin: 4px 0 2px; letter-spacing: -0.01em; }
+.tile .sub { color: var(--ink-2); font-size: 13px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.chart text.end-label { fill: var(--ink); font-weight: 600; font-size: 12.5px; }
+.chart .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
+.filters { display: flex; align-items: center; gap: 12px; margin: 8px 0 12px; }
+.seg-ctl { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 2px; }
+.seg-ctl button { border: 0; background: transparent; padding: 5px 12px; border-radius: 7px; color: var(--ink-2); }
+.seg-ctl button[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); font-weight: 600; }
+.full { margin-bottom: 16px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--ink-2); font-weight: 500; }
+tr.current td { font-weight: 600; }
+.table-wrap { max-height: 320px; overflow: auto; margin-top: 12px; }
+.tip { position: fixed; z-index: 10; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.14); font-size: 12.5px; min-width: 170px; }
+.tip .t { color: var(--ink-2); margin-bottom: 6px; }
+.tip .r { display: grid; grid-template-columns: 14px auto 1fr; gap: 6px; align-items: center; }
+.tip .r i { width: 12px; height: 2px; border-radius: 1px; }
+.tip .r span { color: var(--ink-2); }
+.tip .r b { text-align: right; font-variant-numeric: tabular-nums; }
+.tip .total { border-top: 1px solid var(--grid); margin-top: 6px; padding-top: 6px; display: flex; justify-content: space-between; font-weight: 600; }
+dialog { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--ink); padding: 24px; width: min(520px, 92vw); }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+dialog h2 { margin: 0 0 4px; font-size: 17px; }
+.form { display: grid; grid-template-columns: 1fr 120px; gap: 10px 16px; align-items: center; margin: 16px 0; }
+.form select { font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; width: 100%; }
+.form:has(select) { grid-template-columns: 1fr 200px; }
+.form input { font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; width: 100%; text-align: right; }
+.form .sec { grid-column: 1 / -1; font-weight: 600; margin-top: 6px; }
+.err { color: var(--critical); min-height: 1.2em; font-size: 13px; }
+.bars { display: grid; gap: 9px; margin-top: 6px; }
+.bar-row { display: grid; grid-template-columns: minmax(110px, 220px) 1fr auto; gap: 14px; align-items: center; font-size: 13px; padding: 2px 0; border-radius: 6px; }
+.bar-row:hover { background: var(--surface-2); }
+.bar-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-row .val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; min-width: 96px; }
+.bar-row .val small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.bar-track { display: flex; gap: 2px; height: 12px; }
+.bar-track span { height: 100%; min-width: 0; }
+.bar-track span:last-child { border-radius: 0 4px 4px 0; }
+.bars .empty { color: var(--muted); font-size: 13px; padding: 24px 0; text-align: center; }
+.split-note { color: var(--ink-2); font-size: 13px; margin: -4px 0 10px; }
+.split-note b { color: var(--ink); }
+footer { color: var(--muted); font-size: 12px; margin-top: 18px; }
+@media (max-width: 980px) { .hero, .grid2 { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Power tracker</h1>
+    <span id="status" class="status"><i></i><span>Connecting</span></span>
+    <div class="spacer"></div>
+    <a class="btn" href="/api/export.csv">Export CSV</a>
+    <button id="theme" type="button">Dark mode</button>
+    <button id="open-settings" type="button">Settings</button>
+  </header>
+
+  <section class="card hero" aria-label="Live power">
+    <div>
+      <div class="label">Drawing now (PC + monitor)</div>
+      <div class="hero-num"><span id="hero-w">–</span><span class="unit">W</span></div>
+      <div class="hero-sub" id="hero-sub">Waiting for the first reading</div>
+    </div>
+    <div>
+      <div class="label">Where it goes</div>
+      <div id="seg" class="seg" role="img" aria-label="Power split"></div>
+      <ul class="legend" id="seg-legend"></ul>
+      <div class="meta" id="hero-meta"></div>
+    </div>
+  </section>
+
+  <section class="tiles">
+    <div class="card tile"><div class="label">Today</div><div class="value" id="t-today">–</div><div class="sub" id="t-today-sub"></div></div>
+    <div class="card tile"><div class="label">This month so far</div><div class="value" id="t-month">–</div><div class="sub" id="t-month-sub"></div></div>
+    <div class="card tile"><div class="label">Expected bill this month</div><div class="value" id="t-proj">–</div><div class="sub" id="t-proj-sub"></div></div>
+    <div class="card tile"><div class="label">All time</div><div class="value" id="t-all">–</div><div class="sub" id="t-all-sub"></div></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <div class="card-h"><h2>Last 60 minutes</h2><span class="muted">Total watts, every 2 seconds</span></div>
+      <div id="live-chart" class="chart" style="height:260px"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Apps using power now</h2><span class="muted">Extra watts above idle</span></div>
+      <ul class="legend app-legend"></ul>
+      <div id="apps-now" class="bars"></div>
+      <div class="meta" id="apps-now-base"></div>
+    </div>
+  </section>
+
+  <section class="card full">
+    <div class="card-h"><h2>Today by hour</h2><span class="muted">Cost per hour</span></div>
+    <ul class="legend series-legend"></ul>
+    <div id="hourly-chart" class="chart" style="height:220px"></div>
+  </section>
+
+  <div class="filters">
+    <span class="label">History</span>
+    <div class="seg-ctl" role="group" aria-label="History range" id="range">
+      <button type="button" data-days="1">Today</button>
+      <button type="button" data-days="7">7 days</button>
+      <button type="button" data-days="30" aria-pressed="true">30 days</button>
+      <button type="button" data-days="90">90 days</button>
+      <button type="button" data-days="365">1 year</button>
+    </div>
+  </div>
+
+  <section class="card full">
+    <div class="card-h"><h2>Daily cost</h2><span class="muted" id="daily-sub"></span><div class="spacer"></div><button id="toggle-table" type="button">Show table</button></div>
+    <ul class="legend series-legend"></ul>
+    <div id="daily-chart" class="chart" style="height:280px"></div>
+    <div id="daily-table" class="table-wrap" hidden></div>
+  </section>
+
+  <section class="card full">
+    <div class="card-h"><h2>Energy by app</h2><span class="muted" id="apps-sub"></span></div>
+    <div class="split-note" id="apps-split"></div>
+    <ul class="legend app-legend"></ul>
+    <div id="apps-hist" class="bars"></div>
+  </section>
+
+  <section class="card full">
+    <div class="card-h"><h2>Monthly bills</h2><span class="muted">PC + monitor only, at your current price per unit</span></div>
+    <div id="monthly" class="table-wrap" style="max-height:none;margin-top:0"></div>
+  </section>
+
+  <footer>GPU watts are measured from the card. CPU, rest of system and monitor are estimates you can tune in Settings. History is stored on this PC and survives restarts.</footer>
+</div>
+
+<div id="tip" class="tip" role="tooltip" hidden></div>
+
+<dialog id="settings">
+  <form method="dialog" id="settings-form">
+    <h2>Settings</h2>
+    <div class="muted">Price and currency changes re-price all history. Changing currency does not convert amounts, so enter your price in the new currency. Watt changes apply from now on.</div>
+    <div class="form" id="settings-fields"></div>
+    <div class="err" id="settings-err"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" id="settings-cancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const SVGNS = "http://www.w3.org/2000/svg";
+const SERIES = [
+  { k: "cpu", name: "CPU", v: "--s1", ink: "#fff" },
+  { k: "gpu", name: "GPU", v: "--s2", ink: "#fff" },
+  { k: "sys", name: "Rest of system", v: "--s3", ink: "#fff" },
+  { k: "mon", name: "Monitor", v: "--s4", ink: "#0b0b0b" },
+];
+const SETTINGS = [
+  ["Bill", null], ["currency", "Currency"], ["rate", "Price per unit (per kWh)"], ["fixed_monthly", "Fixed monthly charge"],
+  ["Monitor", null], ["mon_on_w", "Monitor watts when on"], ["mon_standby_w", "Monitor watts in standby"],
+  ["PC model", null], ["cpu_idle_w", "CPU watts at idle"], ["cpu_max_w", "CPU watts at full load"], ["gpu_idle_w", "GPU watts at idle (not charged to apps)"],
+  ["sys_w", "Motherboard, RAM, SSD, fans (W)"], ["psu_eff", "Power supply efficiency (0.5 to 1)"], ["sleep_w", "PC watts while asleep or off"],
+];
+const CURRENCIES = [
+  ["INR", "Indian rupee"], ["USD", "US dollar"], ["EUR", "Euro"], ["GBP", "British pound"], ["AED", "UAE dirham"],
+  ["SAR", "Saudi riyal"], ["PKR", "Pakistani rupee"], ["BDT", "Bangladeshi taka"], ["LKR", "Sri Lankan rupee"], ["NPR", "Nepalese rupee"],
+  ["JPY", "Japanese yen"], ["CNY", "Chinese yuan"], ["KRW", "South Korean won"], ["SGD", "Singapore dollar"], ["MYR", "Malaysian ringgit"],
+  ["IDR", "Indonesian rupiah"], ["THB", "Thai baht"], ["PHP", "Philippine peso"], ["VND", "Vietnamese dong"], ["AUD", "Australian dollar"],
+  ["NZD", "New Zealand dollar"], ["CAD", "Canadian dollar"], ["MXN", "Mexican peso"], ["BRL", "Brazilian real"], ["ZAR", "South African rand"],
+  ["NGN", "Nigerian naira"], ["EGP", "Egyptian pound"], ["TRY", "Turkish lira"], ["RUB", "Russian ruble"], ["CHF", "Swiss franc"],
+];
+const state = { currency: "INR", rate: 6, days: 30, live: null, hourly: null, daily: null, summary: null };
+
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const locale = () => (state.currency === "INR" ? "en-IN" : undefined);
+const num = (v, d) => v.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtCache = new Map();
+function moneyD(v, d) {
+  const key = state.currency + d;
+  if (!fmtCache.has(key)) {
+    let f;
+    try { f = new Intl.NumberFormat(locale(), { style: "currency", currency: state.currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: d, maximumFractionDigits: d }); }
+    catch { f = { format: (x) => state.currency + " " + x.toFixed(d) }; }
+    fmtCache.set(key, f);
+  }
+  return fmtCache.get(key).format(v);
+}
+const money = (v) => moneyD(v, Math.abs(v) < 100 ? 2 : 0);
+const units = (v) => num(v, v < 10 ? 2 : 1) + " units";
+const watts = (v) => num(v, 0) + " W";
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fmtDate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return d + " " + MONTHS[m - 1]; };
+const fmtMonth = (ym) => { const [y, m] = ym.split("-").map(Number); return MONTHS[m - 1] + " " + y; };
+const hhmm = (ts) => { const d = new Date(ts * 1000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+const isoDay = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "style") e.style.cssText = v; else if (k === "class") e.className = v; else e.setAttribute(k, v);
+  }
+  for (const k of kids) e.append(k);
+  return e;
+}
+function sv(tag, attrs = {}, parent) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.append(e);
+  return e;
+}
+async function get(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error(url + " " + r.status);
+  return r.json();
+}
+
+const tip = $("#tip");
+function showTip(ev, title, rows, total) {
+  tip.replaceChildren();
+  tip.append(el("div", { class: "t" }, title));
+  for (const r of rows) {
+    tip.append(el("div", { class: "r" }, el("i", { style: "background:" + r.color }), el("span", {}, r.label), el("b", {}, r.value)));
+  }
+  if (total) tip.append(el("div", { class: "total" }, el("span", {}, total[0]), el("span", {}, total[1])));
+  tip.hidden = false;
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + h > innerHeight - 8) y = ev.clientY - h - pad;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => { tip.hidden = true; };
+
+function niceStep(max, count) {
+  const raw = max / count, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const f = raw / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+}
+function yScale(max, count = 4) {
+  const top = max > 0 ? max : 1;
+  const step = niceStep(top, count);
+  const n = Math.ceil(top / step - 1e-9);
+  return { max: step * n, ticks: Array.from({ length: n + 1 }, (_, i) => i * step), step };
+}
+function tickLabel(v, step, prefix = "", suffix = "") {
+  const d = step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0;
+  return prefix + num(v, d) + suffix;
+}
+function legend(ul) {
+  ul.replaceChildren(...SERIES.map((s) => el("li", {}, el("i", { style: "background:var(" + s.v + ")" }), s.name)));
+}
+
+function renderLive() {
+  const box = $("#live-chart");
+  const hist = state.live?.history || [];
+  box.replaceChildren();
+  if (hist.length < 2) { box.append(el("div", { class: "empty" }, "Collecting readings")); return; }
+  const W = box.clientWidth, H = box.clientHeight, m = { l: 44, r: 64, t: 12, b: 24 };
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Total watts over the last 60 minutes" }, box);
+  const now = hist[hist.length - 1][0], t0 = now - 3600;
+  const ys = yScale(Math.max(...hist.map((p) => p[1])) * 1.1);
+  const x = (t) => m.l + ((t - t0) / 3600) * (W - m.l - m.r);
+  const y = (v) => H - m.b - (v / ys.max) * (H - m.t - m.b);
+  for (const t of ys.ticks) {
+    sv("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: t === 0 ? css("--axis") : css("--grid"), "stroke-width": 1 }, svg);
+    sv("text", { x: m.l - 8, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = tickLabel(t, ys.step, "", " W");
+  }
+  for (let i = 0; i <= 4; i++) {
+    const t = t0 + i * 900;
+    sv("text", { x: x(t), y: H - 6, "text-anchor": i === 0 ? "start" : i === 4 ? "end" : "middle" }, svg).textContent = i === 4 ? "now" : hhmm(t);
+  }
+  const segs = [];
+  let cur = [];
+  hist.forEach((p, i) => {
+    if (i > 0 && p[0] - hist[i - 1][0] > 10) { segs.push(cur); cur = []; }
+    cur.push(p);
+  });
+  segs.push(cur);
+  const blue = css("--s1");
+  for (const s of segs) {
+    if (s.length < 2) continue;
+    const line = s.map((p, i) => (i ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(p[1]).toFixed(1)).join("");
+    sv("path", { d: line + `L${x(s[s.length - 1][0]).toFixed(1)} ${y(0)}L${x(s[0][0]).toFixed(1)} ${y(0)}Z`, fill: css("--wash") }, svg);
+    sv("path", { d: line, fill: "none", stroke: blue, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+  }
+  const last = hist[hist.length - 1];
+  sv("circle", { cx: x(last[0]), cy: y(last[1]), r: 4, fill: blue, stroke: css("--surface"), "stroke-width": 2 }, svg);
+  const lbl = sv("text", { x: x(last[0]) + 10, y: y(last[1]) + 4, class: "end-label" }, svg);
+  lbl.textContent = watts(last[1]);
+
+  const cross = sv("line", { y1: m.t, y2: H - m.b, stroke: css("--axis"), "stroke-width": 1, visibility: "hidden" }, svg);
+  const dot = sv("circle", { r: 4, fill: blue, stroke: css("--surface"), "stroke-width": 2, visibility: "hidden" }, svg);
+  const hit = sv("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
+  hit.addEventListener("pointermove", (ev) => {
+    const r = svg.getBoundingClientRect();
+    const t = t0 + ((ev.clientX - r.left - m.l) / (W - m.l - m.r)) * 3600;
+    let lo = 0, hi = hist.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (hist[mid][0] < t) lo = mid; else hi = mid; }
+    const p = Math.abs(hist[lo][0] - t) < Math.abs(hist[hi][0] - t) ? hist[lo] : hist[hi];
+    for (const [k, v] of [["x1", x(p[0])], ["x2", x(p[0])]]) cross.setAttribute(k, v);
+    dot.setAttribute("cx", x(p[0])); dot.setAttribute("cy", y(p[1]));
+    cross.setAttribute("visibility", "visible"); dot.setAttribute("visibility", "visible");
+    showTip(ev, hhmm(p[0]) + ":" + String(new Date(p[0] * 1000).getSeconds()).padStart(2, "0"),
+      SERIES.map((s, i) => ({ color: css(s.v), label: s.name, value: watts(p[i + 2]) })),
+      ["Total", watts(p[1])]);
+  });
+  hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); hideTip(); });
+}
+
+function topRounded(x, y, w, h, r) {
+  r = Math.min(r, h, w / 2);
+  return `M${x} ${y + h}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h}Z`;
+}
+
+function stackedColumns(box, rows, opts) {
+  box.replaceChildren();
+  const total = (r) => SERIES.reduce((a, s) => a + (r[s.k] || 0), 0);
+  if (!rows.some((r) => total(r) > 0)) { box.append(el("div", { class: "empty" }, opts.empty)); return; }
+  const W = box.clientWidth, H = box.clientHeight, m = { l: 52, r: 8, t: 22, b: 24 };
+  const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.aria }, box);
+  const ys = yScale(Math.max(...rows.map(total)) * state.rate);
+  const band = (W - m.l - m.r) / rows.length;
+  const bw = Math.max(2, Math.min(24, band * 0.72));
+  const y = (v) => H - m.b - (v / ys.max) * (H - m.t - m.b);
+  for (const t of ys.ticks) {
+    sv("line", { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: t === 0 ? css("--axis") : css("--grid"), "stroke-width": 1 }, svg);
+    sv("text", { x: m.l - 8, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = moneyD(t, ys.step < 0.01 ? 3 : ys.step < 0.1 ? 2 : ys.step < 1 ? 1 : 0);
+  }
+  const every = Math.max(1, Math.ceil(rows.length / Math.max(1, Math.floor((W - m.l - m.r) / (opts.labelWidth || 44)))));
+  let peak = 0;
+  rows.forEach((r, i) => { if (total(r) > total(rows[peak])) peak = i; });
+  rows.forEach((r, i) => {
+    const cx = m.l + band * i + band / 2, x0 = cx - bw / 2;
+    const g = sv("g", {}, svg);
+    const visible = SERIES.filter((s) => (r[s.k] || 0) > 0);
+    let acc = 0;
+    visible.forEach((s, j) => {
+      const v = r[s.k] * state.rate;
+      const yb = y(acc), yt = y(acc + v);
+      acc += v;
+      const gapBelow = j > 0 ? 2 : 0;
+      const h = yb - yt - gapBelow;
+      if (h <= 0.4) return;
+      if (j === visible.length - 1) sv("path", { d: topRounded(x0, yt, bw, h, 4), fill: css(s.v) }, g);
+      else sv("rect", { x: x0, y: yt, width: bw, height: h, fill: css(s.v) }, g);
+    });
+    if ((rows.length - 1 - i) % every === 0) {
+      sv("text", { x: cx, y: H - 6, "text-anchor": "middle" }, svg).textContent = opts.xLabel(r, i);
+    }
+    if ((i === peak || i === rows.length - 1) && total(r) > 0) {
+      sv("text", { x: cx, y: y(total(r) * state.rate) - 6, "text-anchor": "middle", class: "end-label" }, svg).textContent = money(total(r) * state.rate);
+    }
+    const hit = sv("rect", { x: m.l + band * i, y: m.t, width: band, height: H - m.t - m.b, fill: "transparent", tabindex: 0 }, svg);
+    const show = (ev) => {
+      g.style.filter = "brightness(1.12)";
+      showTip(ev, opts.title(r, i), SERIES.map((s) => ({ color: css(s.v), label: s.name, value: money((r[s.k] || 0) * state.rate) })),
+        ["Total · " + units(total(r)), money(total(r) * state.rate)]);
+    };
+    hit.addEventListener("pointermove", show);
+    hit.addEventListener("focus", () => { const b = hit.getBoundingClientRect(); show({ clientX: b.left + b.width / 2, clientY: b.top + 20 }); });
+    for (const evn of ["pointerleave", "blur"]) hit.addEventListener(evn, () => { g.style.filter = ""; hideTip(); });
+  });
+}
+
+function renderHero() {
+  const n = state.live?.now;
+  const st = $("#status");
+  const fresh = n && Date.now() / 1000 - n.ts < 10;
+  st.className = "status " + (fresh ? "live" : n ? "down" : "");
+  st.lastElementChild.textContent = fresh ? "Live" : n ? "Paused: no reading for " + Math.round(Date.now() / 1000 - n.ts) + " s" : "Waiting for first reading";
+  if (!n) return;
+  $("#hero-w").textContent = num(n.total, 0);
+  const perHour = n.total / 1000 * state.rate;
+  $("#hero-sub").textContent = money(perHour) + " per hour · " + money(perHour * 24) + " per day at this rate";
+  const seg = $("#seg");
+  seg.replaceChildren();
+  for (const s of SERIES) {
+    const v = n[s.k];
+    if (v <= 0) continue;
+    const pct = v / n.total * 100;
+    const d = el("div", { style: `flex:${v} 1 0;background:var(${s.v})` });
+    if (s.ink !== "#fff") d.classList.add("dark-ink");
+    d.textContent = pct >= 9 ? Math.round(pct) + "%" : "";
+    d.addEventListener("pointermove", (ev) => showTip(ev, s.name, [{ color: css(s.v), label: "Now", value: watts(v) }, { color: css(s.v), label: "Share", value: Math.round(pct) + "%" }], ["Per hour", money(v / 1000 * state.rate)]));
+    d.addEventListener("pointerleave", hideTip);
+    seg.append(d);
+  }
+  seg.setAttribute("aria-label", SERIES.map((s) => s.name + " " + watts(n[s.k])).join(", "));
+  $("#seg-legend").replaceChildren(...SERIES.map((s) => el("li", {}, el("i", { style: "background:var(" + s.v + ")" }), s.name + " ", el("b", {}, watts(n[s.k])))));
+  $("#hero-meta").textContent = `CPU load ${Math.round(n.load)}% · GPU ${num(n.gpu_raw, 1)} W measured (${Math.round(n.gpu_util)}% busy) · Monitor ${n.mon_on ? "on" : "in standby"} · wall watts include power supply loss`;
+}
+
+function renderSummary() {
+  const s = state.summary;
+  if (!s) return;
+  $("#t-today").textContent = money(s.today.cost);
+  $("#t-today-sub").textContent = units(s.today.kwh) + " · yesterday " + money(s.yesterday.cost);
+  $("#t-month").textContent = money(s.month.cost);
+  $("#t-month-sub").textContent = units(s.month.kwh) + " · " + num(s.month.hours, 1) + " hours on";
+  if (s.projected) {
+    $("#t-proj").textContent = money(s.projected.cost);
+    $("#t-proj-sub").textContent = units(s.projected.kwh) + " · avg " + money(s.avg_day.cost) + " per day";
+  } else {
+    $("#t-proj").textContent = "–";
+    $("#t-proj-sub").textContent = "Shows after about 6 hours of tracking";
+  }
+  $("#t-all").textContent = money(s.all_time.cost);
+  const since = s.all_time.since ? isoDay(new Date(s.all_time.since * 1000)) : null;
+  $("#t-all-sub").textContent = units(s.all_time.kwh) + (since ? " · since " + fmtDate(since) + " " + since.slice(0, 4) : "");
+}
+
+function renderHourly() {
+  const map = new Map((state.hourly?.rows || []).map((r) => [r.label, r]));
+  const rows = Array.from({ length: 24 }, (_, h) => map.get(h) || { label: h, cpu: 0, gpu: 0, sys: 0, mon: 0 });
+  stackedColumns($("#hourly-chart"), rows, {
+    aria: "Cost per hour today", empty: "First bar appears within a minute",
+    xLabel: (r) => String(r.label).padStart(2, "0"), labelWidth: 30,
+    title: (r) => String(r.label).padStart(2, "0") + ":00 – " + String(r.label + 1).padStart(2, "0") + ":00",
+  });
+}
+
+function dailyRows() {
+  const d = state.daily;
+  if (!d) return [];
+  const map = new Map(d.rows.map((r) => [r.label, r]));
+  const [y, m, dd] = d.start.split("-").map(Number);
+  const start = new Date(y, m - 1, dd);
+  return Array.from({ length: d.days }, (_, i) => {
+    const day = isoDay(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
+    return map.get(day) || { label: day, cpu: 0, gpu: 0, sys: 0, mon: 0, hours: 0 };
+  });
+}
+
+function renderDaily() {
+  const rows = dailyRows();
+  const tot = rows.reduce((a, r) => a + r.cpu + r.gpu + r.sys + r.mon, 0);
+  $("#daily-sub").textContent = rows.length ? units(tot) + " · " + money(tot * state.rate) + " in the last " + state.days + " days" : "";
+  stackedColumns($("#daily-chart"), rows, {
+    aria: "Cost per day", empty: "Daily bars appear once tracking has run for a while",
+    xLabel: (r) => fmtDate(r.label), labelWidth: 52,
+    title: (r) => fmtDate(r.label) + " " + r.label.slice(0, 4) + " · " + num(r.hours || 0, 1) + " h on",
+  });
+  const tb = $("#daily-table");
+  if (tb.hidden) return;
+  const head = el("tr", {}, ...["Date", "Hours on", "CPU", "GPU", "Rest of system", "Monitor", "Units", "Cost"].map((t) => el("th", {}, t)));
+  const body = rows.slice().reverse().map((r) => {
+    const t = r.cpu + r.gpu + r.sys + r.mon;
+    return el("tr", {}, el("td", {}, fmtDate(r.label) + " " + r.label.slice(0, 4)), el("td", {}, num(r.hours || 0, 1)),
+      ...SERIES.map((s) => el("td", {}, num(r[s.k], 3))), el("td", {}, num(t, 3)), el("td", {}, money(t * state.rate)));
+  });
+  tb.replaceChildren(el("table", {}, el("thead", {}, head), el("tbody", {}, ...body)));
+}
+
+function renderMonthly(rows) {
+  const box = $("#monthly");
+  if (!rows.length) { box.replaceChildren(el("div", { class: "muted" }, "No months recorded yet.")); return; }
+  const cur = isoDay(new Date()).slice(0, 7);
+  const s = state.summary;
+  const head = el("tr", {}, ...["Month", "Hours on", "Units", "Bill", "Expected full month"].map((t) => el("th", {}, t)));
+  const body = rows.map((r) => {
+    const isCur = r.month === cur;
+    return el("tr", { class: isCur ? "current" : "" }, el("td", {}, fmtMonth(r.month) + (isCur ? " (so far)" : "")),
+      el("td", {}, num(r.hours, 1)), el("td", {}, num(r.kwh, 2)), el("td", {}, money(r.cost)),
+      el("td", {}, isCur && s?.projected ? money(s.projected.cost) : "–"));
+  });
+  box.replaceChildren(el("table", {}, el("thead", {}, head), el("tbody", {}, ...body)));
+}
+
+const APP_SERIES = [{ k: "cpu", name: "CPU", v: "--s1" }, { k: "gpu", name: "GPU", v: "--s2" }];
+const rangeText = () => (state.days === 1 ? "today" : "last " + state.days + " days");
+const wattsFine = (v) => num(v, v < 10 ? 1 : 0) + " W";
+const energy = (wh) => (wh < 1000 ? num(wh, wh < 10 ? 2 : 0) + " Wh" : units(wh / 1000));
+const moneySmall = (v) => (v > 0 && v < 0.01 ? "<" + moneyD(0.01, 2) : money(v));
+const fmtDur =(s) => (s >= 3600 ? num(s / 3600, 1) + " h" : s >= 60 ? Math.round(s / 60) + " min" : Math.round(s) + " s");
+
+function appBars(box, rows, opts) {
+  box.replaceChildren();
+  if (!rows.length) { box.append(el("div", { class: "empty" }, opts.empty)); return; }
+  const max = Math.max(...rows.map((r) => r.cpu + r.gpu)) || 1;
+  for (const r of rows) {
+    const track = el("div", { class: "bar-track" });
+    for (const s of APP_SERIES) {
+      if (r[s.k] <= 0) continue;
+      track.append(el("span", { style: `width:${(r[s.k] / max) * 100}%;background:var(${s.v})` }));
+    }
+    const v = opts.value(r);
+    const row = el("div", { class: "bar-row", tabindex: 0 }, el("div", { class: "name", title: r.name }, r.name), track,
+      el("div", { class: "val" }, v[0], el("small", {}, v[1])));
+    const show = (ev) => showTip(ev, r.name, opts.tip(r), opts.total(r));
+    row.addEventListener("pointermove", show);
+    row.addEventListener("focus", () => { const b = row.getBoundingClientRect(); show({ clientX: b.right - 220, clientY: b.bottom }); });
+    for (const e of ["pointerleave", "blur"]) row.addEventListener(e, hideTip);
+    box.append(row);
+  }
+}
+
+function renderAppsNow() {
+  const n = state.live?.now;
+  const rows = (state.live?.apps || []).slice(0, 8).map((a) => ({ name: a.app, cpu: a.cpu, gpu: a.gpu }));
+  appBars($("#apps-now"), rows, {
+    empty: "No app is using noticeable power right now",
+    value: (r) => [wattsFine(r.cpu + r.gpu), moneySmall(((r.cpu + r.gpu) / 1000) * state.rate) + "/h"],
+    tip: (r) => APP_SERIES.map((s) => ({ color: css(s.v), label: s.name, value: num(r[s.k], 1) + " W" })),
+    total: (r) => ["Total", num(r.cpu + r.gpu, 1) + " W"],
+  });
+  if (!n) return;
+  const appsW = (state.live.apps || []).reduce((a, x) => a + x.cpu + x.gpu, 0);
+  $("#apps-now-base").textContent = `Shared baseline ${watts(Math.max(0, n.total - appsW))}: idle CPU and GPU, motherboard, fans, monitor. Apps add ${watts(appsW)} on top.`;
+}
+
+function renderAppsHist() {
+  const d = state.apps;
+  if (!d) return;
+  const all = d.rows.map((r) => ({ name: r.app, cpu: r.cpu_wh, gpu: r.gpu_wh, secs: r.cpu_secs }));
+  const top = all.slice(0, 15);
+  const rest = all.slice(15);
+  if (rest.length) {
+    top.push(rest.reduce((a, r) => ({ ...a, cpu: a.cpu + r.cpu, gpu: a.gpu + r.gpu, secs: a.secs + r.secs }), { name: "Other apps (" + rest.length + ")", cpu: 0, gpu: 0, secs: 0 }));
+  }
+  const appWh = all.reduce((a, r) => a + r.cpu + r.gpu, 0);
+  const share = (wh) => { const p = d.total_wh > 0 ? (wh / d.total_wh) * 100 : 0; return p > 0 && p < 1 ? "<1" : String(Math.round(p)); };
+  $("#apps-sub").textContent = rangeText();
+  const split = $("#apps-split");
+  split.replaceChildren("Apps used ", el("b", {}, energy(appWh) + " (" + moneySmall((appWh / 1000) * state.rate) + ")"),
+    " of " + energy(d.total_wh) + ". The shared baseline (idle PC and monitor) used ",
+    el("b", {}, energy(d.baseline_wh) + " (" + moneySmall((d.baseline_wh / 1000) * state.rate) + ")"), ".");
+  appBars($("#apps-hist"), top, {
+    empty: "App history appears within a minute of tracking",
+    value: (r) => [moneySmall(((r.cpu + r.gpu) / 1000) * state.rate), energy(r.cpu + r.gpu) + " · " + share(r.cpu + r.gpu) + "%"],
+    tip: (r) => [
+      ...APP_SERIES.map((s) => ({ color: css(s.v), label: s.name, value: energy(r[s.k]) })),
+      { color: "transparent", label: "CPU time", value: fmtDur(r.secs) },
+    ],
+    total: (r) => [energy(r.cpu + r.gpu), moneySmall(((r.cpu + r.gpu) / 1000) * state.rate)],
+  });
+}
+
+async function pollLive() {
+  try { state.live = await get("/api/live"); state.rate = state.live.rate; state.currency = state.live.currency || "INR"; } catch { state.live = state.live ? { ...state.live, history: state.live.history } : null; }
+  renderHero(); renderLive(); renderAppsNow();
+}
+async function pollHistory() {
+  try {
+    const [s, h, d, mo, ap] = await Promise.all([get("/api/summary"), get("/api/hourly"), get("/api/daily?days=" + state.days), get("/api/monthly"), get("/api/apps?days=" + state.days)]);
+    state.summary = s; state.hourly = h; state.daily = d; state.apps = ap; state.rate = s.rate; state.currency = s.currency || "INR";
+    renderSummary(); renderHourly(); renderDaily(); renderMonthly(mo); renderAppsHist();
+  } catch (e) { console.error(e); }
+}
+
+document.querySelectorAll(".series-legend").forEach(legend);
+document.querySelectorAll(".app-legend").forEach((ul) => ul.replaceChildren(...APP_SERIES.map((s) => el("li", {}, el("i", { style: "background:var(" + s.v + ")" }), s.name))));
+$("#range").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  state.days = Number(b.dataset.days);
+  for (const x of $("#range").children) x.setAttribute("aria-pressed", String(x === b));
+  $("#daily-chart").style.opacity = 0.5;
+  pollHistory().then(() => { $("#daily-chart").style.opacity = 1; });
+});
+$("#toggle-table").addEventListener("click", () => {
+  const tb = $("#daily-table");
+  tb.hidden = !tb.hidden;
+  $("#toggle-table").textContent = tb.hidden ? "Show table" : "Hide table";
+  renderDaily();
+});
+
+function applyTheme(t) {
+  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  const dark = t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  $("#theme").textContent = dark ? "Light mode" : "Dark mode";
+  renderLive(); renderHourly(); renderDaily();
+}
+$("#theme").addEventListener("click", () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const next = dark ? "light" : "dark";
+  localStorage.setItem("pt-theme", next);
+  applyTheme(next);
+});
+
+const dlg = $("#settings");
+$("#open-settings").addEventListener("click", async () => {
+  const cur = await get("/api/settings");
+  const box = $("#settings-fields");
+  box.replaceChildren();
+  for (const [k, label] of SETTINGS) {
+    if (!label) { box.append(el("div", { class: "sec" }, k)); continue; }
+    if (k === "currency") {
+      const list = CURRENCIES.some((c) => c[0] === cur.currency) ? CURRENCIES : [[cur.currency, cur.currency], ...CURRENCIES];
+      const sel = el("select", { id: "f-currency", name: "currency" }, ...list.map(([code, name]) => el("option", { value: code }, code + " · " + name)));
+      sel.value = cur.currency;
+      box.append(el("label", { for: "f-currency" }, label), sel);
+      continue;
+    }
+    box.append(el("label", { for: "f-" + k }, label), el("input", { id: "f-" + k, name: k, type: "number", step: "any", value: String(cur[k]) }));
+  }
+  $("#settings-err").textContent = "";
+  dlg.showModal();
+});
+$("#settings-cancel").addEventListener("click", () => dlg.close());
+$("#settings-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const body = {};
+  for (const inp of $("#settings-fields").querySelectorAll("input")) body[inp.name] = Number(inp.value);
+  body.currency = $("#f-currency").value;
+  const r = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) { $("#settings-err").textContent = j.error || "Could not save"; return; }
+  dlg.close();
+  pollLive(); pollHistory();
+});
+
+let resizeT;
+new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(() => { renderLive(); renderHourly(); renderDaily(); }, 80); }).observe(document.body);
+
+applyTheme(localStorage.getItem("pt-theme"));
+pollLive(); pollHistory();
+setInterval(pollLive, 2000);
+setInterval(pollHistory, 30000);
+</script>
+</body>
+</html>
